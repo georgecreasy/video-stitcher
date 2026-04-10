@@ -1,0 +1,13 @@
+{
+  "name": "video-stitcher",
+  "version": "1.0.0",
+  "description": "Stitch images and audio into an MP4 slideshow with ffmpeg",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "4.21.2",
+    "uuid": "11.0.5"
+  }
+}
