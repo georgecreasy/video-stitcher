@@ -11,9 +11,11 @@ app.use(express.json({ limit: '10mb' }));
 // Disable server timeouts so long renders aren't cut off.
 const PORT = process.env.PORT || 8080;
 const TOTAL_DURATION = 480; // seconds
-const WIDTH = 1920;
-const HEIGHT = 1080;
 const FPS = 30;
+const ALLOWED_FORMATS = {
+  landscape: { width: 1920, height: 1080 },
+  portrait:  { width: 1080, height: 1920 },
+};
 
 app.get('/', (req, res) => {
   res.json({ status: 'running' });
@@ -52,7 +54,7 @@ app.post('/render', async (req, res) => {
   console.log(`[${jobId}] render started`);
 
   try {
-    const { images, audio_url } = req.body;
+    const { images, audio_url, format = 'landscape' } = req.body;
 
     if (!Array.isArray(images) || images.length === 0) {
       throw new Error('images must be a non-empty array');
@@ -63,9 +65,13 @@ app.post('/render', async (req, res) => {
     if (!audio_url) {
       throw new Error('audio_url is required');
     }
+    if (!ALLOWED_FORMATS[format]) {
+      throw new Error('format must be "landscape" (1920x1080) or "portrait" (1080x1920)');
+    }
 
+    const { width, height } = ALLOWED_FORMATS[format];
     const perImageDuration = TOTAL_DURATION / images.length;
-    console.log(`[${jobId}] ${images.length} images, ${perImageDuration.toFixed(3)}s each`);
+    console.log(`[${jobId}] ${images.length} images, ${perImageDuration.toFixed(3)}s each, ${format} (${width}x${height})`);
 
     // Download images
     const imagePaths = [];
@@ -81,7 +87,7 @@ app.post('/render', async (req, res) => {
     console.log(`[${jobId}] downloading audio`);
     await downloadFile(audio_url, audioPath);
 
-    // Resize each image to 1920x1080 with letterbox padding
+    // Resize each image to target resolution with letterbox padding
     const resizedPaths = [];
     for (let i = 0; i < imagePaths.length; i++) {
       const out = path.join(workDir, `resized_${String(i).padStart(4, '0')}.png`);
@@ -89,7 +95,7 @@ app.post('/render', async (req, res) => {
       await runFfmpeg([
         '-y',
         '-i', imagePaths[i],
-        '-vf', `scale=${WIDTH}:${HEIGHT}:force_original_aspect_ratio=decrease,pad=${WIDTH}:${HEIGHT}:(ow-iw)/2:(oh-ih)/2:black,setsar=1`,
+        '-vf', `scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:black,setsar=1`,
         out,
       ]);
       resizedPaths.push(out);
