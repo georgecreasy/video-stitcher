@@ -12,9 +12,9 @@ app.use(express.json({ limit: '10mb' }));
 const PORT = process.env.PORT || 8080;
 const TOTAL_DURATION = 480; // seconds
 const FPS = 30;
-const ALLOWED_FORMATS = {
-  landscape: { width: 1920, height: 1080 },
-  portrait:  { width: 1080, height: 1920 },
+const ALLOWED_RESOLUTIONS = {
+  '1920x1080': { width: 1920, height: 1080 },
+  '1080x1920': { width: 1080, height: 1920 },
 };
 
 app.get('/', (req, res) => {
@@ -54,7 +54,7 @@ app.post('/render', async (req, res) => {
   console.log(`[${jobId}] render started`);
 
   try {
-    const { images, audio_url, format = 'landscape' } = req.body;
+    const { images, audio_url, resolution = '1920x1080' } = req.body;
 
     if (!Array.isArray(images) || images.length === 0) {
       throw new Error('images must be a non-empty array');
@@ -65,13 +65,13 @@ app.post('/render', async (req, res) => {
     if (!audio_url) {
       throw new Error('audio_url is required');
     }
-    if (!ALLOWED_FORMATS[format]) {
-      throw new Error('format must be "landscape" (1920x1080) or "portrait" (1080x1920)');
+    if (!ALLOWED_RESOLUTIONS[resolution]) {
+      throw new Error('resolution must be "1920x1080" or "1080x1920"');
     }
 
-    const { width, height } = ALLOWED_FORMATS[format];
+    const { width, height } = ALLOWED_RESOLUTIONS[resolution];
     const perImageDuration = TOTAL_DURATION / images.length;
-    console.log(`[${jobId}] ${images.length} images, ${perImageDuration.toFixed(3)}s each, ${format} (${width}x${height})`);
+    console.log(`[${jobId}] ${images.length} images, ${perImageDuration.toFixed(3)}s each, ${width}x${height}`);
 
     // Download images
     const imagePaths = [];
